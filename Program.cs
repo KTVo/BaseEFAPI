@@ -1,4 +1,6 @@
+using BaseEFAPI.MVCS.Models.Python;
 using BaseEFAPI.MVCS.Services.Context;
+using BaseEFAPI.MVCS.Services.Python;
 using Microsoft.EntityFrameworkCore;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -19,7 +21,6 @@ builder.Services.AddDbContext<NexusDbContext>(options =>
         default: throw new InvalidOperationException("Database:Provider must be SqlServer or PostgreSql.");
     }
 });
-builder.Services.AddScoped<NexusRepository>();
 
 builder.Services.AddCors(options =>
 {
@@ -30,7 +31,7 @@ builder.Services.AddCors(options =>
 });
 
 
-// LEARN MORE ABOUT CONFIGURING SWAGGER/OPENAPI AT HTTPS://AKA.MS/ASPNETCORE/SWASHBUCKLE
+// LEARN MORE ABOUT CONFIGURING SWAGGER
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -40,7 +41,41 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.PropertyNamingPolicy = null;
 });
 
-// Configure the HTTP request pipeline.
+builder.Services.AddProblemDetails();
+
+builder.Services
+    .AddOptions<PythonOptions>()
+    .BindConfiguration(PythonOptions.SectionName)
+    .Validate(
+        options => File.Exists(options.ExecutablePath),
+        "Python executable does not exist.")
+    .Validate(
+        options => Path.IsPathFullyQualified(
+            options.ExecutablePath),
+        "Python executable path must be absolute.")
+    .Validate(
+        options => Directory.Exists(options.ScriptDirectory),
+        "Python script directory does not exist.")
+    .Validate(
+        options => Path.IsPathFullyQualified(
+            options.ScriptDirectory),
+        "Python script directory must be absolute.")
+    .Validate(
+        options => options.TimeoutSeconds > 0,
+        "Timeout must be positive.")
+    .Validate(
+        options => options.MaxConcurrentProcesses > 0,
+        "Concurrency must be positive.")
+    .Validate(
+        options => options.MaxOutputCharacters > 0,
+        "Output limit must be positive.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddSingleton<IPythonProcessService,PythonProcessService>()
+    .AddTransient<NexusRepository>();
+
+// Register CORS policies.
 if (builder.Environment.IsDevelopment())
 {
     Console.WriteLine("Development environment detected. Enabling CORS for all origins.");
@@ -69,6 +104,9 @@ else
 WebApplication app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+app.UseHttpsRedirection();
+
 if (app.Environment.IsDevelopment())
 {
     // ENABLE MIDDLEWARE TO SERVE GENERATED SWAGGER AS JSON ENDPOINT
@@ -79,18 +117,11 @@ if (app.Environment.IsDevelopment())
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "v1");
         // options.RoutePrefix = string.Empty;
     });
-
-    
-
-    // ENABLE CORS POLICY
-    app.UseCors("AllowAll");
-}
-else
-{   
-    app.UseCors("AllowAppServices");
 }
 
-app.UseHttpsRedirection();
+app.UseCors(app.Environment.IsDevelopment()
+    ? "AllowAll"
+    : "AllowAppServices");
 
 app.MapControllers();
 

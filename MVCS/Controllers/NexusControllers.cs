@@ -15,7 +15,7 @@ public sealed class NexusControllers : ControllerBase
     public async Task<IActionResult> ReadAdministratorDataFile(IFormFile file)
     {
 
-        string? filePath = StoreSmallFiles(file);
+        string? filePath = await StoreSmallFiles(file);
 
         if (filePath == null) { return BadRequest(); }
         return Ok();
@@ -42,6 +42,7 @@ public sealed class NexusControllers : ControllerBase
 
         using (FileStream stream = System.IO.File.Create(filePath))
         {
+
             // SAVES THE FILE TO LOCAL FILE SYSTEM
             await file.CopyToAsync(stream);
         }
