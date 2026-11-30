@@ -1,4 +1,6 @@
 using BaseEFAPI.MVCS.Models.Python;
+using BaseEFAPI.MVCS.Services.Administrators;
+using BaseEFAPI.MVCS.Services.Administrators.Interfaces;
 using BaseEFAPI.MVCS.Services.Context;
 using BaseEFAPI.MVCS.Services.Python;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +75,7 @@ builder.Services
 
 builder.Services
     .AddSingleton<IPythonProcessService,PythonProcessService>()
+    .AddScoped<ILeadershipChanges, LeadershipChanges>()
     .AddTransient<NexusRepository>();
 
 // Register CORS policies.
@@ -116,6 +119,32 @@ if (app.Environment.IsDevelopment())
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "v1");
         // options.RoutePrefix = string.Empty;
+    });
+
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        string? address = app.Urls.FirstOrDefault(url =>
+            url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            ?? app.Urls.FirstOrDefault();
+
+        if (address is null)
+            return;
+
+        string swaggerUrl = $"{address.TrimEnd('/')}/swagger";
+        try
+        {
+            using System.Diagnostics.Process? browser = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(swaggerUrl)
+                {
+                    UseShellExecute = true
+                });
+        }
+        catch (Exception exception)
+        {
+            app.Logger.LogWarning(exception,
+                "Could not open Swagger UI automatically. Open {SwaggerUrl} in your browser.",
+                swaggerUrl);
+        }
     });
 }
 

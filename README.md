@@ -8,7 +8,22 @@ A minimal ASP.NET Core API scaffold targeting .NET 10, with Entity Framework Cor
 dotnet run --project BaseEFAPI.csproj
 ```
 
-In the Development environment, Swagger is available at `/swagger`. There are currently no application controller endpoints.
+In the Development environment, Swagger is available at `/swagger`.
+
+## Python file processing
+
+Create a Python virtual environment and install the file readers:
+
+```sh
+python3 -m venv Python/.venv
+Python/.venv/bin/python -m pip install -r Python/requirements.txt
+```
+
+Configure `Python:ExecutablePath` and `Python:ScriptDirectory` as absolute paths in local settings (on Windows the virtual environment executable is `.venv/Scripts/python.exe`).
+
+POST an uploaded `file` to `/api/v1/nexus/process/administrator/raw/file`, or supply a server-local `filePath` to `/api/v1/nexus/process/administrator/raw/file/path`. CSV, XLSX, and XLS are supported; Excel imports read the first worksheet. Pandas reads cells as strings and preserves blank cells as empty strings.
+
+`UpdateLeadershipInfo` passes the file path and format to Python, captures a JSON array from stdout, and deserializes it into `List<Dictionary<string, JsonElement>>`. Each dictionary is a row keyed by column name. The endpoints return these rows as JSON; they do not save them to the database or write a JSON file. Uploaded source files are temporarily saved and deleted after processing; files supplied through the path endpoint are retained. Output remains subject to `Python:MaxOutputCharacters` (default 1,000,000 characters).
 
 ## Organization data
 

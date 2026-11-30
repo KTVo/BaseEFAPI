@@ -1,3 +1,5 @@
+using System.Text.Json;
+using BaseEFAPI.MVCS.Services.Administrators.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +10,11 @@ namespace BaseEFAPI.MVCS.Controllers;
 [ApiController]
 [AllowAnonymous]
 [Route("api/v1/nexus")]
-public sealed class NexusControllers : ControllerBase
+public sealed class NexusControllers(ILeadershipChanges leadershipChanges) : ControllerBase
 {
+    private readonly ILeadershipChanges _leadershipChanges = leadershipChanges ?? throw new ArgumentNullException(nameof(leadershipChanges));
+
+
     [HttpPost]
     [Route("process/administrator/raw/file")]
     public async Task<IActionResult> ReadAdministratorDataFile(IFormFile file)
@@ -17,8 +22,17 @@ public sealed class NexusControllers : ControllerBase
 
         string? filePath = await StoreSmallFiles(file);
 
-        if (filePath == null) { return BadRequest(); }
-        return Ok();
+        if (string.IsNullOrWhiteSpace(filePath) == true) { return BadRequest(); }
+
+        try
+        {
+            List<Dictionary<string, JsonElement>> records = await _leadershipChanges.UpdateLeadershipInfo(filePath);
+            return Ok(records);
+        }
+        finally
+        {
+            System.IO.File.Delete(filePath);
+        }
     }
 
     [HttpPost]
@@ -26,8 +40,10 @@ public sealed class NexusControllers : ControllerBase
     public async Task<IActionResult> ReadAdministratorDataPath(string filePath)
     {
         
+        if (string.IsNullOrWhiteSpace(filePath) == true) { return BadRequest(); }
 
-        return Ok();
+        List<Dictionary<string, JsonElement>> records = await _leadershipChanges.UpdateLeadershipInfo(filePath);
+        return Ok(records);
     }
 
 
@@ -37,10 +53,13 @@ public sealed class NexusControllers : ControllerBase
 
         if (fileSize <= 0) { return null; }
 
-        // CREATES A TEMP FILE FOR OUT DOWNLOADED FILE
-        string filePath = Path.GetTempFileName();
+        // Keep the uploaded extension while generating a unique temporary filename.
+        string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        string filePath = Path.Combine(
+            Path.GetTempPath(),
+            $"{Guid.NewGuid():N}{extension}");
 
-        using (FileStream stream = System.IO.File.Create(filePath))
+        using (FileStream stream = new(filePath, FileMode.CreateNew, FileAccess.Write))
         {
 
             // SAVES THE FILE TO LOCAL FILE SYSTEM

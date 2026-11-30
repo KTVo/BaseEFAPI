@@ -15,7 +15,9 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
     private static readonly HashSet<string> AllowedScripts =
         new(StringComparer.Ordinal)
         {
-            "process_file.py"
+            "administrator_processor.py",
+            "print_person_info.py",
+            "process_administrator_file.py"
         };
 
     public PythonProcessService(
@@ -30,13 +32,20 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
             _options.MaxConcurrentProcesses);
     }
 
+    /// <summary>
+    /// PUBLIC ENTRY POINT TO PASS SCRIPT NAME AND ARGUEMENTS THEN RUN THE PYTHON SCRIPT WITH RunProcessAsync()  
+    /// </summary>
+    /// <param name="scriptName"></param>
+    /// <param name="arguments"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
     public async Task<PythonResult> ExecuteAsync(
         string scriptName,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken = default)
     {
         // Only approved scripts can be executed.
-        if (!AllowedScripts.Contains(scriptName))
+        if (AllowedScripts.Contains(scriptName) == false)
         {
             throw new ArgumentException(
                 "Python script is not approved.",
@@ -47,7 +56,7 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
             _options.ScriptDirectory,
             scriptName);
 
-        if (!File.Exists(scriptPath))
+        if (File.Exists(scriptPath) == false)
         {
             throw new FileNotFoundException(
                 "Python script was not found.",
@@ -71,23 +80,38 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
         }
     }
 
+    /// <summary>
+    /// RUNS THE PYTHON SCRIPT
+    /// </summary>
+    /// <param name="scriptPath"></param>
+    /// <param name="arguments"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    /// <exception cref="PythonExecutionException"></exception>
+    /// <exception cref="TimeoutException"></exception> <summary>
+    /// 
+    /// </summary>
+    /// <param name="scriptPath"></param>
+    /// <param name="arguments"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
     private async Task<PythonResult> RunProcessAsync(
         string scriptPath,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        using var timeoutCts =
+        using CancellationTokenSource timeoutCts =
             new CancellationTokenSource(
                 TimeSpan.FromSeconds(_options.TimeoutSeconds));
 
-        using var linkedCts =
+        using CancellationTokenSource linkedCts =
             CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken,
                 timeoutCts.Token);
 
         CancellationToken token = linkedCts.Token;
 
-        var startInfo = new ProcessStartInfo
+        ProcessStartInfo startInfo = new ProcessStartInfo
         {
             FileName = _options.ExecutablePath,
 
@@ -119,12 +143,12 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
-        using var process = new Process
+        using Process process = new Process
         {
             StartInfo = startInfo
         };
 
-        var stopwatch = Stopwatch.StartNew();
+        Stopwatch stopwatch = Stopwatch.StartNew();
 
         bool started = false;
 
@@ -173,7 +197,7 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
                 StandardError = await errorTask,
                 Duration = stopwatch.Elapsed
             };
-            
+
 
             if (result.ExitCode != 0)
             {
@@ -222,11 +246,17 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
         }
     }
 
+    /// <summary>
+    /// COLLECTS THE TEXT PYTHON WRITES FROM NORMAL OUTPUT AND ERROR OUTPUT AND RETURNS IT AS ONE STRING
+    /// </summary>
+    /// <param name="reader"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
     private async Task<string> ReadOutputAsync(
         StreamReader reader,
         CancellationToken cancellationToken)
     {
-        var result = new StringBuilder();
+        StringBuilder result = new StringBuilder();
 
         char[] buffer = new char[4096];
 
@@ -267,6 +297,11 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
         return result.ToString();
     }
 
+    /// <summary>
+    /// KILLS THE PROVIDED PROCESS
+    /// </summary>
+    /// <param name="process"></param>
+    /// <returns></returns>
     private async Task StopProcessAsync(Process process)
     {
         try
@@ -275,7 +310,7 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
             {
                 process.Kill(entireProcessTree: true);
 
-                using var cleanupCts =
+                using CancellationTokenSource cleanupCts =
                     new CancellationTokenSource(
                         TimeSpan.FromSeconds(5));
 
@@ -291,6 +326,9 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
         }
     }
 
+    /// <summary>
+    /// FREES UP RESOURCES OF NO LONGER NEEDED SERVICES
+    /// </summary>
     public void Dispose()
     {
         _semaphore.Dispose();

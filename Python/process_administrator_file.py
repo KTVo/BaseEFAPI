@@ -4,9 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from administrator_processor import ProcessAdministratorData
 
-    
 def get_raw_data(args) -> pd.DataFrame:
     '''
     PURPOSE: STORES THE DATA IN MEMORY AS A DATA FRAME
@@ -21,7 +19,7 @@ def get_raw_data(args) -> pd.DataFrame:
     elif args.format == "xls" or args.format == "xlsx":
         data = pd.read_excel(
             args.file_path,
-            engine="openpyxl",
+            engine="xlrd" if args.format == "xls" else "openpyxl",
             dtype=str,
             keep_default_na=False,
         )
@@ -34,15 +32,17 @@ def get_raw_data(args) -> pd.DataFrame:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("file_path", type=Path)
-    parser.add_argument("--format", choices=["csv", "xlsx"], required=True)
+    parser.add_argument("--format", choices=["csv", "xlsx", "xls"], required=True)
     args = parser.parse_args()
 
     try:
         if not args.file_path.is_file():
             raise FileNotFoundError("The input file does not exist.")
 
+        # LOADS RAW DATA FROM FILE INTO MEMORY
         data: pd.DataFrame = get_raw_data(args)
-        
+
+        data.to_json(sys.stdout, orient="records")
 
         return 0
     except Exception as e:
