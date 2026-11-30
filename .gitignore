@@ -194,3 +194,8 @@ docker-compose.override.yaml
 
 .fake
 appsettings.json
+
+# Python virtual environments and bytecode
+.venv/
+__pycache__/
+*.pyc
