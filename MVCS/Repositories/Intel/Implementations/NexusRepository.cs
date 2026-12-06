@@ -1,9 +1,10 @@
 using BaseEFAPI.MVCS.Models.Organization;
+using BaseEFAPI.MVCS.Repositories.Intel.Interfaces;
 using BaseEFAPI.MVCS.Services.Context;
 using Microsoft.EntityFrameworkCore;
 using MVCS.Models.Organization;
 
-public sealed class NexusRepository
+public sealed class NexusRepository : INexusRepository
 {
     private readonly NexusDbContext _dBcontext;    
     private readonly ILogger<NexusRepository> _logger;
@@ -53,7 +54,7 @@ public sealed class NexusRepository
     /// <param name="agencyAdministrator"></param>
     /// <returns></returns>
     /// <exception cref="ArgumentNullException"></exception>
-    public async Task<AgencyAdministratorResponse> AddAgencyAdministratorsAsync(
+    public async Task<AgencyAdministratorResponse> AddUniqueAgencyAdministratorsAsync(
         IList<AgencyAdministrator> agencyAdministrators,
         CancellationToken cancellationToken = default)
     {
@@ -62,13 +63,14 @@ public sealed class NexusRepository
         if (agencyAdministrators.Count == 0)
             return new() { IsSuccess = true, RecordHasChanged = false };
 
-        // VALIDATE RECORDS
+        // Each import supplies one snapshot per CDS code. The last row wins.
+        Dictionary<string, AgencyAdministrator> incomingByCdsCode =
+            new(StringComparer.OrdinalIgnoreCase);
+
         foreach (AgencyAdministrator administrator in agencyAdministrators)
         {
             if (administrator?.Agency is null ||
                 administrator.Person is null ||
-                string.IsNullOrWhiteSpace(administrator.Person.FirstName) ||
-                string.IsNullOrWhiteSpace(administrator.Person.LastName) ||
                 string.IsNullOrWhiteSpace(administrator.Agency.CDSCode))
             {
                 return new()
@@ -78,27 +80,23 @@ public sealed class NexusRepository
                 };
             }
 
-            administrator.Agency.CDSCode =
-                administrator.Agency.CDSCode.Trim();
+            string cdsCode = CdsCode.Normalize(administrator.Agency.CDSCode);
+            administrator.Agency.CDSCode = cdsCode;
+            incomingByCdsCode[cdsCode] = administrator;
         }
 
         try
         {
-            // GET DISTINCT CDS CODES
-            List<string> cdsCodes = agencyAdministrators
-                .Select(x => x.Agency.CDSCode!)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            List<string> cdsCodes = incomingByCdsCode.Keys.ToList();
 
             // RETRIEVE LATEST RECORD FOR EACH CDS CODE
             List<AgencyAdministrator> latestRecords = await _dBcontext.AgencyAdministrator
                 .AsNoTracking()
-                .Include(x => x.Agency)
-                .Include(x => x.Person)
                 .Where(x => cdsCodes.Contains(x.Agency.CDSCode!))
                 .GroupBy(x => x.Agency.CDSCode)
                 .Select(x => x
                     .OrderByDescending(y => y.RecordedAtUtc)
+                    .ThenByDescending(y => y.Id)
                     .First())
                 .ToListAsync(cancellationToken);
 
@@ -110,24 +108,23 @@ public sealed class NexusRepository
             List<AgencyAdministrator> recordsToInsert = new List<AgencyAdministrator>();
 
             // COMPARE RECORDS IN MEMORY
-            foreach (AgencyAdministrator administrator in agencyAdministrators)
+            foreach ((string cdsCode, AgencyAdministrator administrator) in incomingByCdsCode)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                string cdsCode = administrator.Agency.CDSCode!;
-
-                if (latestByCdsCode.TryGetValue(cdsCode, out AgencyAdministrator? latest) &&
-                    HasSameDetails(latest, administrator))
+                administrator.ChangedColumns = null;
+                if (latestByCdsCode.TryGetValue(cdsCode, out AgencyAdministrator? latest))
                 {
-                    continue;
+                    string changedColumns = GetChangedColumns(latest, administrator);
+                    if (changedColumns.Length == 0)
+                        continue;
+
+                    administrator.ChangedColumns = changedColumns;
                 }
 
                 administrator.RecordedAtUtc = DateTime.UtcNow;
 
                 recordsToInsert.Add(administrator);
-
-                // ACCOUNT FOR DUPLICATE CDS CODES IN THE INCOMING LIST
-                latestByCdsCode[cdsCode] = administrator;
             }
 
             if (recordsToInsert.Count == 0)
@@ -182,7 +179,7 @@ public sealed class NexusRepository
         string cdsCode, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cdsCode);
-        return await Latest(cdsCode.Trim()).FirstOrDefaultAsync(cancellationToken);
+        return await Latest(CdsCode.Normalize(cdsCode)).FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>
@@ -195,30 +192,42 @@ public sealed class NexusRepository
         string cdsCode, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cdsCode);
-        return await Latest(cdsCode.Trim()).ToListAsync(cancellationToken);
+        return await Latest(CdsCode.Normalize(cdsCode)).ToListAsync(cancellationToken);
     }
 
-    /// <summary>
-    /// CHECKS FOR ROW CHANGES
-    /// </summary>
-    /// <param name="left"></param>
-    /// <param name="right"></param>
-    /// <returns></returns>
-    internal static bool HasSameDetails(AgencyAdministrator left, AgencyAdministrator right) =>
-       string.Equals(left.Agency.CDSCode, right.Agency.CDSCode, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Agency.OrganizationType, right.Agency.OrganizationType, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Agency.Name, right.Agency.Name, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Agency.Address, right.Agency.Address, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Agency.ActiveStatus, right.Agency.ActiveStatus, StringComparison.OrdinalIgnoreCase) &&
-       left.Agency.IsActive == right.Agency.IsActive &&
-       string.Equals(left.Agency.Website, right.Agency.Website, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Agency.Email, right.Agency.Email, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.FirstName, right.Person.FirstName, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.MiddleName, right.Person.MiddleName, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.LastName, right.Person.LastName, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.Suffix, right.Person.Suffix, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.Title, right.Person.Title, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.Email, right.Person.Email, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.PhoneNumber, right.Person.PhoneNumber, StringComparison.OrdinalIgnoreCase) &&
-       string.Equals(left.Person.PhoneExtension, right.Person.PhoneExtension, StringComparison.OrdinalIgnoreCase);
+    private static string GetChangedColumns(AgencyAdministrator previous, AgencyAdministrator current)
+    {
+        Agency previousAgency = previous.Agency;
+        Agency currentAgency = current.Agency;
+        Person previousPerson = previous.Person;
+        Person currentPerson = current.Person;
+        List<string> columns = new();
+
+        void Compare(string column, string? before, string? after)
+        {
+            if (!string.Equals(before, after, StringComparison.OrdinalIgnoreCase))
+                columns.Add(column);
+        }
+
+        Compare("CDSCode", previousAgency.CDSCode, currentAgency.CDSCode);
+        Compare("OrganizationType", previousAgency.OrganizationType, currentAgency.OrganizationType);
+        Compare("AgencyName", previousAgency.Name, currentAgency.Name);
+        Compare("AgencyAddress", previousAgency.Address, currentAgency.Address);
+        Compare("ActiveStatus", previousAgency.ActiveStatus, currentAgency.ActiveStatus);
+        if (previousAgency.IsActive != currentAgency.IsActive)
+            columns.Add("IsActive");
+
+        Compare("Website", previousAgency.Website, currentAgency.Website);
+        Compare("AgencyEmail", previousAgency.Email, currentAgency.Email);
+        Compare("FirstName", previousPerson.FirstName, currentPerson.FirstName);
+        Compare("MiddleName", previousPerson.MiddleName, currentPerson.MiddleName);
+        Compare("LastName", previousPerson.LastName, currentPerson.LastName);
+        Compare("Suffix", previousPerson.Suffix, currentPerson.Suffix);
+        Compare("Title", previousPerson.Title, currentPerson.Title);
+        Compare("PhoneNumber", previousPerson.PhoneNumber, currentPerson.PhoneNumber);
+        Compare("PhoneExtension", previousPerson.PhoneExtension, currentPerson.PhoneExtension);
+        Compare("PersonEmail", previousPerson.Email, currentPerson.Email);
+
+        return string.Join(", ", columns);
+    }
 }

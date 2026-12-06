@@ -1,6 +1,6 @@
 using BaseEFAPI.MVCS.Models.Python;
 
-namespace BaseEFAPI.MVCS.Services.Python;
+namespace BaseEFAPI.MVCS.Services.Python.Interfaces;
 
 public interface IPythonProcessService
 {

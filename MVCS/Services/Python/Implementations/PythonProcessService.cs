@@ -3,8 +3,9 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using BaseEFAPI.MVCS.Models.Python;
 using BaseEFAPI.Exceptions;
+using BaseEFAPI.MVCS.Services.Python.Interfaces;
 
-namespace BaseEFAPI.MVCS.Services.Python;
+namespace BaseEFAPI.MVCS.Services.Python.Implementations;
 
 public sealed class PythonProcessService : IPythonProcessService, IDisposable
 {

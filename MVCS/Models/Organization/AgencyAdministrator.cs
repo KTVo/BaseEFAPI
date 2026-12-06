@@ -6,4 +6,5 @@ public sealed class AgencyAdministrator
     public Agency Agency { get; set; } = new();
     public Person Person { get; set; } = new();
     public DateTime? RecordedAtUtc { get; set; }
+    public string? ChangedColumns { get; set; }
 }

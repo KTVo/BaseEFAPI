@@ -1,8 +1,10 @@
 using BaseEFAPI.MVCS.Models.Python;
+using BaseEFAPI.MVCS.Repositories.Intel.Interfaces;
 using BaseEFAPI.MVCS.Services.Administrators;
 using BaseEFAPI.MVCS.Services.Administrators.Interfaces;
 using BaseEFAPI.MVCS.Services.Context;
-using BaseEFAPI.MVCS.Services.Python;
+using BaseEFAPI.MVCS.Services.Python.Implementations;
+using BaseEFAPI.MVCS.Services.Python.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -45,6 +47,23 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 builder.Services.AddProblemDetails();
 
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.PostConfigure<PythonOptions>(options =>
+    {
+        string scriptDirectory = Path.Combine(builder.Environment.ContentRootPath, "Python");
+        string executable = OperatingSystem.IsWindows()
+            ? Path.Combine("Scripts", "python.exe")
+            : Path.Combine("bin", "python");
+
+        if (string.IsNullOrWhiteSpace(options.ExecutablePath))
+            options.ExecutablePath = Path.Combine(scriptDirectory, ".venv", executable);
+
+        if (string.IsNullOrWhiteSpace(options.ScriptDirectory))
+            options.ScriptDirectory = scriptDirectory;
+    });
+}
+
 builder.Services
     .AddOptions<PythonOptions>()
     .BindConfiguration(PythonOptions.SectionName)
@@ -76,7 +95,7 @@ builder.Services
 builder.Services
     .AddSingleton<IPythonProcessService,PythonProcessService>()
     .AddScoped<ILeadershipChanges, LeadershipChanges>()
-    .AddTransient<NexusRepository>();
+    .AddScoped<INexusRepository, NexusRepository>();
 
 // Register CORS policies.
 if (builder.Environment.IsDevelopment())

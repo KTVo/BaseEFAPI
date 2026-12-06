@@ -5,7 +5,7 @@ namespace BaseEFAPI.MVCS.Repositories.Intel.Interfaces;
 
 public interface INexusRepository
 {
-    Task<AgencyAdministratorResponse> AddAgencyAdministratorsAsync(
+    Task<AgencyAdministratorResponse> AddUniqueAgencyAdministratorsAsync(
         IList<AgencyAdministrator> agencyAdministrators,
         CancellationToken cancellationToken = default);
 }
