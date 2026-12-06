@@ -1,3 +1,4 @@
+using BaseEFAPI.MVCS.Models.Organization;
 using BaseEFAPI.MVCS.Models.Python;
 using BaseEFAPI.MVCS.Services.Administrators.Interfaces;
 using BaseEFAPI.MVCS.Services.Python;
@@ -18,7 +19,7 @@ public sealed class LeadershipChanges : ILeadershipChanges
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    public async Task<List<Dictionary<string, JsonElement>>> UpdateLeadershipInfo(string filePath)
+    public async Task<List<ProcessedAdministrator>> UpdateLeadershipInfo(string filePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
@@ -34,13 +35,13 @@ public sealed class LeadershipChanges : ILeadershipChanges
         string[] arguments = [fullPath, "--format", format];
 
         PythonResult result = await _pythonProcessService.ExecuteAsync(
-            scriptName: "process_administrator_file.py",
+            scriptName: "main.py",
             arguments: arguments);
             
         if (string.IsNullOrWhiteSpace(result.StandardOutput))
             throw new InvalidOperationException("Python returned no JSON data.");
 
-        List<Dictionary<string, JsonElement>>? records = JsonSerializer.Deserialize<List<Dictionary<string, JsonElement>>>(result.StandardOutput)
+        List<ProcessedAdministrator>? records = JsonSerializer.Deserialize<List<ProcessedAdministrator>>(result.StandardOutput)
             ?? throw new JsonException("Python returned null instead of a JSON array.");
 
         _logger.LogInformation("Python processed {RowCount} rows.", records.Count);

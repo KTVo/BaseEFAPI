@@ -1,8 +1,8 @@
-using System.Text.Json;
+using BaseEFAPI.MVCS.Models.Organization;
 
 namespace BaseEFAPI.MVCS.Services.Administrators.Interfaces;
 
 public interface ILeadershipChanges
 {
-    Task<List<Dictionary<string, JsonElement>>> UpdateLeadershipInfo(string filePath);
+    Task<List<ProcessedAdministrator>> UpdateLeadershipInfo(string filePath);
 }

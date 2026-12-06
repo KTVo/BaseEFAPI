@@ -1,4 +1,4 @@
-using System.Text.Json;
+using BaseEFAPI.MVCS.Models.Organization;
 using BaseEFAPI.MVCS.Services.Administrators.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -26,7 +26,7 @@ public sealed class NexusControllers(ILeadershipChanges leadershipChanges) : Con
 
         try
         {
-            List<Dictionary<string, JsonElement>> records = await _leadershipChanges.UpdateLeadershipInfo(filePath);
+            List<ProcessedAdministrator> records = await _leadershipChanges.UpdateLeadershipInfo(filePath);
             return Ok(records);
         }
         finally
@@ -42,7 +42,7 @@ public sealed class NexusControllers(ILeadershipChanges leadershipChanges) : Con
         
         if (string.IsNullOrWhiteSpace(filePath) == true) { return BadRequest(); }
 
-        List<Dictionary<string, JsonElement>> records = await _leadershipChanges.UpdateLeadershipInfo(filePath);
+        List<ProcessedAdministrator> records = await _leadershipChanges.UpdateLeadershipInfo(filePath);
         return Ok(records);
     }
 

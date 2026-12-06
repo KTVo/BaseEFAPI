@@ -69,8 +69,8 @@ builder.Services
         options => options.MaxConcurrentProcesses > 0,
         "Concurrency must be positive.")
     .Validate(
-        options => options.MaxOutputCharacters > 0,
-        "Output limit must be positive.")
+        options => options.MaxOutputCharacters >= 0,
+        "Output limit must be zero (unlimited) or positive.")
     .ValidateOnStart();
 
 builder.Services

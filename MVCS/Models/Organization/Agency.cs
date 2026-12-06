@@ -11,4 +11,6 @@ public sealed class Agency
     public bool? IsActive { get; set; }
     public string? Website { get; set; }
     public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? PhoneExtension { get; set; }
 }

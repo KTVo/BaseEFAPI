@@ -12,6 +12,7 @@ public sealed class PythonOptions
 
     public int MaxConcurrentProcesses { get; set; } = 4;
 
-    public int MaxOutputCharacters { get; set; } = 1_000_000;
+    // Zero disables the output character limit. Positive values cap each stream.
+    public int MaxOutputCharacters { get; set; } = 0;
 
 }

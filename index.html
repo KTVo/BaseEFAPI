@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus · Administrator import</title>
+<style>
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b38;background:#f2f5f8;font-size:16px}*{box-sizing:border-box}body{margin:0}header{background:#142d3b;color:white;padding:22px max(24px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between}header strong{font-size:22px;letter-spacing:3px}header span{color:#b9cfda;font-size:14px}main{max-width:1180px;margin:48px auto;padding:0 24px}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-1.3px;margin:8px 0 12px}h2{font-size:20px;margin:0 0 20px}.eyebrow{color:#087c76;font-size:13px;font-weight:750;letter-spacing:1.8px}p{line-height:1.6;color:#546775}.intro{margin-bottom:32px}.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:24px}.card{background:white;border:1px solid #dbe3e9;border-radius:14px;padding:28px;box-shadow:0 4px 20px #142d3b05}label{display:block;font-weight:600;font-size:14px;margin:0 0 9px}input[type=url]{width:100%;padding:12px;border:1px solid #bccbd5;border-radius:7px;font:inherit;color:inherit}.hint{font-size:14px;margin:8px 0 22px}.drop{display:block;border:2px dashed #adbec9;background:#f8fafc;border-radius:10px;padding:30px 20px;text-align:center;font-weight:400;cursor:pointer}.drop.drag{background:#e5f5f2;border-color:#087c76}.drop strong{display:block;font-size:18px;margin-bottom:9px}.drop span{display:block;font-size:14px;color:#546775;margin:10px 0}input[type=file]{max-width:100%;font:inherit;font-size:14px}button{font:inherit;font-weight:650;border-radius:7px;padding:12px 18px;cursor:pointer;border:1px solid #bccbd5;background:white;color:#203947}button.primary{background:#087c76;border-color:#087c76;color:white}button:disabled{opacity:.45;cursor:not-allowed}button:hover:not(:disabled){filter:brightness(.94)}:focus-visible{outline:3px solid #20ada4;outline-offset:3px}.actions{display:flex;gap:12px;margin-top:22px;flex-wrap:wrap}.status{padding:14px 16px;background:#f0f5f8;border-radius:8px;margin-top:22px;font-size:14px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}.status.error{background:#fff0f0;color:#9f2929}.status.success{background:#eaf7f1;color:#21664c}progress{width:100%;height:8px;accent-color:#087c76;margin-top:14px}ol{padding-left:22px;color:#546775;line-height:1.6}li{padding-left:6px;margin:14px 0}li strong{color:#172b38;display:block}.note{font-size:14px;border-top:1px solid #e1e7ec;padding-top:16px}.results{margin-top:24px}.result-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.result-head h2{margin:0}.table-wrap{overflow:auto;margin-top:24px;max-height:560px}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th{background:#f2f6f9;position:sticky;top:0;color:#486170}td,th{padding:13px 16px;border-bottom:1px solid #e1e7ec;white-space:nowrap}td{max-width:340px;overflow:hidden;text-overflow:ellipsis}.pill{padding:4px 9px;border-radius:20px;background:#e7f5ee;color:#21664c}.pill.inactive{background:#eef1f4;color:#62717e}.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;font-size:14px}.empty{text-align:center;padding:38px 16px;color:#687e8c}.muted{color:#627885;font-size:14px}code{font-size:13px}footer{margin:24px 0;color:#627885;font-size:13px}[hidden]{display:none!important}@media(max-width:760px){main{margin-top:28px;padding:0 16px}.grid{grid-template-columns:1fr}.card{padding:20px}header{padding:20px}header span{display:none}.pager{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><strong>NEXUS</strong><span>Administrator data workspace</span></header>
+<main>
+<div class="intro"><div class="eyebrow">DATA IMPORT</div><h1>From file to processed records.</h1><p>Upload administrator data, run the Python transformations, and review the results returned by your API.</p></div>
+<div class="grid">
+<section class="card"><h2>Upload a file</h2>
+<form id="form">
+<label for="api">Local API address</label><input id="api" type="url" value="http://localhost:5173" required aria-describedby="apiHelp">
+<p class="hint" id="apiHelp">Start the API with <code>dotnet run --launch-profile http</code>.</p>
+<label class="drop" id="drop" for="file"><strong>Choose a file or drop it here</strong><span>CSV, XLS, or XLSX</span><input id="file" type="file" accept=".csv,.xls,.xlsx"><span id="fileInfo">No file selected</span></label>
+<div class="actions"><button class="primary" id="submit" type="submit" disabled>Process file</button></div>
+<progress id="progress" hidden aria-label="Processing file"></progress>
+<div class="status" id="status" role="status" aria-live="polite">Ready when you are. Select an administrator file to begin.</div>
+</form></section>
+<aside class="card"><h2>What happens next</h2><ol><li><strong>Upload</strong>The API temporarily stores your source file.</li><li><strong>Transform</strong>Python renames columns and calculates active status.</li><li><strong>Review</strong>C# returns the processed records for preview here.</li></ol><p class="note">The temporary input file is deleted after processing. Results stay in memory; this page does not save records to your database.</p><p class="note">Large files still use the full dataset in Python, C#, and your browser. Pagination limits displayed rows, not processing memory.</p></aside>
+</div>
+<section class="card results" aria-labelledby="resultsTitle"><div class="result-head"><h2 id="resultsTitle">Processed records</h2><span class="muted" id="summary">No results yet</span></div><div id="empty" class="empty">Your processed records will appear here.</div><div class="table-wrap" id="tableWrap" hidden><table><thead id="head"></thead><tbody id="body"></tbody></table></div><div class="pager" id="pager" hidden><span id="range"></span><div><button id="prev" type="button">Previous</button> <button id="next" type="button">Next</button></div></div></section>
+<footer>Local workspace · Files are sent only to the API address above.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let selectedFile = null, records = [], columns = [], page = 0, busy = false;
+const pageSize = 50;
+function status(message, kind = '') { $('status').textContent = message; $('status').className = 'status ' + kind; }
+function clearResults() { records = []; columns = []; page = 0; $('body').replaceChildren(); $('head').replaceChildren(); $('tableWrap').hidden = true; $('pager').hidden = true; $('empty').hidden = false; $('empty').textContent = 'Your processed records will appear here.'; $('summary').textContent = 'No results yet'; }
+function selectFile(file) {
+  if (busy) return;
+  clearResults(); selectedFile = null; $('submit').disabled = true;
+  $('fileInfo').textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB` : 'No file selected';
+  if (!file) { status('Select an administrator file to begin.'); return; }
+  if (!/\.(csv|xls|xlsx)$/i.test(file.name)) { status('Choose a CSV, XLS, or XLSX file.', 'error'); return; }
+  if (file.size === 0) { status('This file is empty. Choose a file containing administrator data.', 'error'); return; }
+  selectedFile = file; $('submit').disabled = false; status('File ready. Select Process file to upload and transform it.');
+}
+$('file').addEventListener('change', event => selectFile(event.target.files[0]));
+for (const name of ['dragenter', 'dragover']) $('drop').addEventListener(name, event => { event.preventDefault(); if (!busy) $('drop').classList.add('drag'); });
+for (const name of ['dragleave', 'drop']) $('drop').addEventListener(name, event => { event.preventDefault(); $('drop').classList.remove('drag'); });
+$('drop').addEventListener('drop', event => { if (!busy) { $('file').value = ''; selectFile(event.dataTransfer.files[0]); } });
+function renderPage() {
+  const start = page * pageSize, end = Math.min(start + pageSize, records.length);
+  const fragment = document.createDocumentFragment();
+  for (let i = start; i < end; i++) {
+    const row = document.createElement('tr');
+    for (const key of columns) {
+      const cell = document.createElement('td'), value = records[i][key];
+      if (typeof value === 'boolean') { const badge = document.createElement('span'); badge.className = 'pill' + (value ? '' : ' inactive'); badge.textContent = key.toLowerCase() === 'isactive' ? (value ? 'Active' : 'Inactive') : String(value); cell.append(badge); }
+      else { cell.textContent = value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value); cell.title = cell.textContent; }
+      row.append(cell);
+    }
+    fragment.append(row);
+  }
+  $('body').replaceChildren(fragment);
+  $('range').textContent = `${(start + 1).toLocaleString()}–${end.toLocaleString()} of ${records.length.toLocaleString()} records`;
+  $('prev').disabled = page === 0; $('next').disabled = end >= records.length;
+}
+$('prev').addEventListener('click', () => { if (page > 0) { page--; renderPage(); } });
+$('next').addEventListener('click', () => { if ((page + 1) * pageSize < records.length) { page++; renderPage(); } });
+$('form').addEventListener('submit', async event => {
+  event.preventDefault(); if (busy || !selectedFile) return;
+  let endpoint;
+  try { const base = new URL($('api').value.trim()); if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) throw new Error(); endpoint = new URL('/api/v1/nexus/process/administrator/raw/file', base); }
+  catch { status('Enter a valid HTTP or HTTPS API address.', 'error'); return; }
+  busy = true; clearResults(); $('submit').disabled = true; $('file').disabled = true; $('api').disabled = true; $('progress').hidden = false; $('submit').textContent = 'Processing…';
+  const started = performance.now();
+  const tick = () => status(`Uploading and processing… ${Math.floor((performance.now() - started) / 1000)}s elapsed. Waiting for the API to return records.`);
+  tick(); const timer = setInterval(tick, 1000);
+  try {
+    const data = new FormData(); data.append('file', selectedFile, selectedFile.name);
+    const response = await fetch(endpoint, { method: 'POST', body: data });
+    if (!response.ok) {
+      let detail = '';
+      if ((response.headers.get('content-type') || '').includes('json')) { const problem = await response.json().catch(() => ({})); detail = problem.detail || problem.title || ''; }
+      const advice = response.status === 413 ? 'The upload exceeds the server request-size limit.' : response.status >= 500 ? 'Check the API console for the Python or server error.' : 'Check the file format and required columns.';
+      throw new Error(`HTTP ${response.status}. ${detail} ${advice}`);
+    }
+    const result = await response.json();
+    if (!Array.isArray(result) || result.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('The API response was not an array of records.');
+    records = result; columns = records.length ? Object.keys(records[0]) : [];
+    $('summary').textContent = `${records.length.toLocaleString()} records · ${((performance.now() - started) / 1000).toFixed(1)}s`;
+    if (records.length) {
+      const heading = document.createElement('tr');
+      for (const key of columns) { const cell = document.createElement('th'); cell.scope = 'col'; cell.textContent = key; heading.append(cell); }
+      $('head').append(heading); $('empty').hidden = true; $('tableWrap').hidden = false; $('pager').hidden = false; renderPage();
+    } else $('empty').textContent = 'Processing completed. The file returned no records.';
+    status(`Completed. ${records.length.toLocaleString()} records received from C#.`, 'success');
+  } catch (error) {
+    status(error instanceof TypeError ? 'Unable to reach the API. Start it with dotnet run --launch-profile http, verify the API address, and check the browser console for connection or CORS errors.' : error.message, 'error');
+  } finally {
+    clearInterval(timer); busy = false; $('submit').disabled = !selectedFile; $('file').disabled = false; $('api').disabled = false; $('progress').hidden = true; $('submit').textContent = 'Process file';
+  }
+});
+</script>
+</body>
+</html>

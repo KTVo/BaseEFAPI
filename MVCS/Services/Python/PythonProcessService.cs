@@ -15,6 +15,7 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
     private static readonly HashSet<string> AllowedScripts =
         new(StringComparer.Ordinal)
         {
+            "main.py",
             "administrator_processor.py",
             "print_person_info.py",
             "process_administrator_file.py"
@@ -174,10 +175,12 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
             // Read both output streams concurrently.
             Task<string> outputTask = ReadOutputAsync(
                 process.StandardOutput,
+                "stdout",
                 token);
 
             Task<string> errorTask = ReadOutputAsync(
                 process.StandardError,
+                "stderr",
                 token);
 
             Task exitTask = process.WaitForExitAsync(token);
@@ -254,13 +257,14 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
     /// <returns></returns>
     private async Task<string> ReadOutputAsync(
         StreamReader reader,
+        string streamName,
         CancellationToken cancellationToken)
     {
         StringBuilder result = new StringBuilder();
 
         char[] buffer = new char[4096];
 
-        bool limitExceeded = false;
+        long totalCharactersRead = 0;
 
         int charactersRead;
 
@@ -268,30 +272,28 @@ public sealed class PythonProcessService : IPythonProcessService, IDisposable
             buffer.AsMemory(),
             cancellationToken)) > 0)
         {
-            int remaining =
-                _options.MaxOutputCharacters - result.Length;
+            totalCharactersRead += charactersRead;
 
-            int charactersToAppend =
-                Math.Min(remaining, charactersRead);
+            int charactersToAppend = _options.MaxOutputCharacters == 0
+                ? charactersRead
+                : Math.Min(_options.MaxOutputCharacters - result.Length, charactersRead);
 
             if (charactersToAppend > 0)
             {
                 result.Append(buffer, 0, charactersToAppend);
             }
 
-            if (charactersToAppend < charactersRead)
-            {
-                limitExceeded = true;
-            }
-
             // Continue draining the stream even after
             // reaching the limit to prevent deadlocks.
         }
 
-        if (limitExceeded)
+        if (_options.MaxOutputCharacters > 0 &&
+            totalCharactersRead > _options.MaxOutputCharacters)
         {
             throw new PythonExecutionException(
-                "Python exceeded its output limit.");
+                $"Python {streamName} returned {totalCharactersRead:N0} characters, exceeding " +
+                $"the configured limit of {_options.MaxOutputCharacters:N0}. " +
+                "Increase Python:MaxOutputCharacters or process a smaller file.");
         }
 
         return result.ToString();
